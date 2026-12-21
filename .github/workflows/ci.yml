@@ -18,5 +18,31 @@ jobs:
           cache: maven
 
       # Testcontainers needs Docker, which is preinstalled on GitHub-hosted runners.
+      # Maven Central occasionally rate-limits shared runner IPs (HTTP 429). Only that kind of failure is
+      # retried; a compile error or failing test fails the job on the first attempt.
       - name: Build and test
-        run: mvn --batch-mode --no-transfer-progress verify
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if mvn --batch-mode --no-transfer-progress verify 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if ! grep -qE "Could not transfer artifact|status code: 429" build.log; then
+              exit 1
+            fi
+            echo "Dependency download failed (attempt $attempt of 3), retrying..."
+            sleep $((attempt * 30))
+          done
+          exit 1
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
