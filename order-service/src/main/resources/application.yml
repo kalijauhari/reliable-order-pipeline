@@ -34,6 +34,7 @@ spring:
 
 pipeline:
   outbox:
+    enabled: true
     batch-size: ${OUTBOX_BATCH_SIZE:50}
     poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:500}
     send-timeout-ms: ${OUTBOX_SEND_TIMEOUT_MS:5000}

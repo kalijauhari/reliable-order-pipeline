@@ -4,7 +4,7 @@ import com.example.orderpipeline.events.EventCodec;
 import com.example.orderpipeline.events.EventEnvelope;
 import com.example.orderpipeline.events.OrderCreated;
 import com.example.orderpipeline.events.Topics;
-import com.example.orderpipeline.order.outbox.OutboxRepository;
+import com.example.orderpipeline.events.outbox.OutboxRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;

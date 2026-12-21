@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.example.orderpipeline.events.Topics;
-import java.time.Duration;
+import com.example.orderpipeline.events.testing.Timeouts;
+import com.example.orderpipeline.events.testing.TopicReader;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,10 +27,10 @@ class OutboxPollerIT extends OutboxTestSupport {
         var created = rest.postForEntity("/orders", Map.of("customerId", "customer-1", "amount", "5.00"),
                 com.example.orderpipeline.order.web.OrderResponse.class).getBody();
 
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(unsentCount()).isZero());
+        await().atMost(Timeouts.EVENTUALLY).untilAsserted(() -> assertThat(unsentCount()).isZero());
 
         var records = TopicReader.read(Topics.ORDER_CREATED,
-                r -> created.id().toString().equals(r.key()), 1, Duration.ofSeconds(15));
+                r -> created.id().toString().equals(r.key()), 1, Timeouts.EVENTUALLY);
         assertThat(records).hasSize(1);
     }
 }

@@ -8,10 +8,11 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.reset;
 
 import com.example.orderpipeline.events.Topics;
-import com.example.orderpipeline.order.outbox.OutboxEvent;
-import com.example.orderpipeline.order.outbox.OutboxPublishException;
-import com.example.orderpipeline.order.outbox.OutboxPublisher;
-import java.time.Duration;
+import com.example.orderpipeline.events.testing.Timeouts;
+import com.example.orderpipeline.events.testing.TopicReader;
+import com.example.orderpipeline.events.outbox.OutboxEvent;
+import com.example.orderpipeline.events.outbox.OutboxPublishException;
+import com.example.orderpipeline.events.outbox.OutboxPublisher;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -45,7 +46,7 @@ class OutboxPublisherIT extends OutboxTestSupport {
 
         assertThat(unsentCount()).isZero();
         var records = TopicReader.read(Topics.ORDER_CREATED,
-                r -> r.value().contains(event.eventId().toString()), 1, Duration.ofSeconds(15));
+                r -> r.value().contains(event.eventId().toString()), 1, Timeouts.EVENTUALLY);
         assertThat(records).hasSize(1);
         assertThat(records.get(0).key()).isEqualTo(event.payload().orderId().toString());
         assertThat(records.get(0).value()).contains(event.correlationId());
@@ -89,9 +90,9 @@ class OutboxPublisherIT extends OutboxTestSupport {
         assertThat(unsentCount()).isZero();
         // At-least-once: the first event was published twice. Consumers deduplicate on its eventId.
         assertThat(TopicReader.read(Topics.ORDER_CREATED,
-                r -> r.value().contains(first.eventId().toString()), 2, Duration.ofSeconds(15))).hasSize(2);
+                r -> r.value().contains(first.eventId().toString()), 2, Timeouts.EVENTUALLY)).hasSize(2);
         assertThat(TopicReader.read(Topics.ORDER_CREATED,
-                r -> r.value().contains(second.eventId().toString()), 1, Duration.ofSeconds(15))).hasSize(1);
+                r -> r.value().contains(second.eventId().toString()), 1, Timeouts.EVENTUALLY)).hasSize(1);
     }
 
     @Test

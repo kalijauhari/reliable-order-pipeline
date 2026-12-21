@@ -1,4 +1,4 @@
-package com.example.orderpipeline.order.outbox;
+package com.example.orderpipeline.events.outbox;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

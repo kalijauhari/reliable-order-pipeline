@@ -1,11 +1,9 @@
-package com.example.orderpipeline.order.outbox;
+package com.example.orderpipeline.events.outbox;
 
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
 
-@Repository
 public class OutboxRepository {
 
     private final JdbcTemplate jdbc;

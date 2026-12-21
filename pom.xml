@@ -41,6 +41,14 @@
                 <artifactId>events-common</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- Shared integration-test infrastructure (containers, topic reader, timeouts). -->
+            <dependency>
+                <groupId>com.example.orderpipeline</groupId>
+                <artifactId>events-common</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

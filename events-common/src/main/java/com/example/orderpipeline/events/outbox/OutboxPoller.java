@@ -1,14 +1,10 @@
-package com.example.orderpipeline.order.outbox;
+package com.example.orderpipeline.events.outbox;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 
-/** Drives {@link OutboxPublisher} on a fixed delay. Can be switched off so tests can drive it by hand. */
-@Component
-@ConditionalOnProperty(name = "pipeline.outbox.poller-enabled", havingValue = "true", matchIfMissing = true)
+/** Drives {@link OutboxPublisher} on a fixed delay. */
 public class OutboxPoller {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPoller.class);

@@ -2,7 +2,7 @@ package com.example.orderpipeline.order.domain;
 
 import com.example.orderpipeline.events.OrderCreated;
 import com.example.orderpipeline.events.Topics;
-import com.example.orderpipeline.order.outbox.OutboxService;
+import com.example.orderpipeline.events.outbox.OutboxService;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

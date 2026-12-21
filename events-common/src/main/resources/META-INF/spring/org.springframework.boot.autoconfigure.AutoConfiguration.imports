@@ -1,1 +1,2 @@
 com.example.orderpipeline.events.kafka.ReliableMessagingAutoConfiguration
+com.example.orderpipeline.events.outbox.OutboxAutoConfiguration

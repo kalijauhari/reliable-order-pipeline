@@ -1,4 +1,4 @@
-package com.example.orderpipeline.order.outbox;
+package com.example.orderpipeline.events.outbox;
 
 import com.example.orderpipeline.events.Correlation;
 import java.util.concurrent.ExecutionException;
@@ -7,7 +7,6 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -23,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Rows already published earlier in a failed batch are re-sent as well, for the same reason.</li>
  * </ul>
  */
-@Service
 public class OutboxPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
@@ -56,7 +54,7 @@ public class OutboxPublisher {
         return events.size();
     }
 
-    // Keyed by aggregate id so all events of one order land on the same partition, in order.
+    // Keyed by aggregate id so all events of one aggregate land on the same partition, in order.
     private void publish(OutboxEvent event) {
         try {
             kafka.send(event.topic(), event.aggregateId().toString(), event.payload())

@@ -7,12 +7,13 @@ import com.example.orderpipeline.events.EventEnvelope;
 import com.example.orderpipeline.events.PaymentCompleted;
 import com.example.orderpipeline.events.PaymentFailed;
 import com.example.orderpipeline.events.Topics;
+import com.example.orderpipeline.events.testing.Timeouts;
+import com.example.orderpipeline.events.testing.TopicReader;
 import com.example.orderpipeline.order.domain.Order;
 import com.example.orderpipeline.order.domain.OrderRepository;
 import com.example.orderpipeline.order.domain.OrderStatus;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +75,7 @@ class PaymentEventsIT extends IntegrationTestBase {
         send(Topics.PAYMENT_COMPLETED, orderId, event);
         send(Topics.PAYMENT_COMPLETED, orderId, event);
 
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+        await().atMost(Timeouts.EVENTUALLY).untilAsserted(() ->
                 assertThat(count("orders.payment.events.duplicate")).isEqualTo(duplicatesBefore + 1));
         assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM processed_messages WHERE event_id = ?",
@@ -88,7 +89,7 @@ class PaymentEventsIT extends IntegrationTestBase {
         send(Topics.PAYMENT_FAILED, orderId,
                 EventEnvelope.create("corr-fail", new PaymentFailed(orderId, "card declined")));
 
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+        await().atMost(Timeouts.EVENTUALLY).untilAsserted(() ->
                 assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAYMENT_FAILED));
     }
 
@@ -97,12 +98,12 @@ class PaymentEventsIT extends IntegrationTestBase {
         var orderId = insertOrder();
         double rejectedBefore = count("orders.payment.events.rejected_transition");
         send(Topics.PAYMENT_COMPLETED, orderId, EventEnvelope.create("c1", new PaymentCompleted(orderId)));
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+        await().atMost(Timeouts.EVENTUALLY).untilAsserted(() ->
                 assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID));
 
         send(Topics.PAYMENT_FAILED, orderId, EventEnvelope.create("c2", new PaymentFailed(orderId, "late")));
 
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+        await().atMost(Timeouts.EVENTUALLY).untilAsserted(() ->
                 assertThat(count("orders.payment.events.rejected_transition")).isEqualTo(rejectedBefore + 1));
         assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
     }
@@ -115,7 +116,7 @@ class PaymentEventsIT extends IntegrationTestBase {
         send(Topics.PAYMENT_COMPLETED, unknownOrder, event);
 
         var deadLettered = TopicReader.read(Topics.deadLetterOf(Topics.PAYMENT_COMPLETED),
-                r -> r.value().contains(event.eventId().toString()), 1, Duration.ofSeconds(30));
+                r -> r.value().contains(event.eventId().toString()), 1, Timeouts.EVENTUALLY);
         assertThat(deadLettered).hasSize(1);
         // The original payload is preserved byte for byte so it can be replayed.
         assertThat(deadLettered.get(0).value()).isEqualTo(codec.serialize(event));
@@ -131,7 +132,7 @@ class PaymentEventsIT extends IntegrationTestBase {
         kafka.send(Topics.PAYMENT_FAILED, key, "this is {not valid json");
 
         var deadLettered = TopicReader.read(Topics.deadLetterOf(Topics.PAYMENT_FAILED),
-                r -> key.equals(r.key()), 1, Duration.ofSeconds(30));
+                r -> key.equals(r.key()), 1, Timeouts.EVENTUALLY);
         assertThat(deadLettered).hasSize(1);
         assertThat(deadLettered.get(0).value()).isEqualTo("this is {not valid json");
     }

@@ -1,4 +1,4 @@
-package com.example.orderpipeline.order.outbox;
+package com.example.orderpipeline.events.outbox;
 
 public class OutboxPublishException extends RuntimeException {
 
