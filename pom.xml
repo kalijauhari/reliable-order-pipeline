@@ -19,6 +19,7 @@
     <description>Event-driven order pipeline demonstrating reliability patterns</description>
 
     <modules>
+        <module>events-common</module>
         <module>order-service</module>
         <module>payment-service</module>
         <module>notification-service</module>
@@ -27,5 +28,37 @@
     <properties>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
+        <!-- Newer than the Boot 3.4 default: older versions cannot talk to recent Docker Engine releases. -->
+        <testcontainers.version>1.21.4</testcontainers.version>
+        <!-- Newer than the Boot 3.4 default so Mockito also works when developing on a JDK newer than 24. -->
+        <byte-buddy.version>1.18.17</byte-buddy.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.example.orderpipeline</groupId>
+                <artifactId>events-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!-- Runs *IT classes (Testcontainers) in the verify phase; unit tests stay in surefire. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
