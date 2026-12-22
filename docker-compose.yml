@@ -30,7 +30,9 @@ services:
     image: postgres:16-alpine
     container_name: pipeline-postgres
     ports:
-      - "5432:5432"
+      # Not 5432: a PostgreSQL installed on the host commonly owns that port, and the services would then
+      # silently connect to it instead of this container.
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pipeline}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pipeline}
