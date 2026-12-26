@@ -1,2 +1,3 @@
 com.example.orderpipeline.events.kafka.ReliableMessagingAutoConfiguration
 com.example.orderpipeline.events.outbox.OutboxAutoConfiguration
+com.example.orderpipeline.events.dlt.DeadLetterAdminAutoConfiguration

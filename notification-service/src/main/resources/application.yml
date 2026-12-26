@@ -37,6 +37,11 @@ spring:
         session.timeout.ms: 10000
         heartbeat.interval.ms: 3000
 
+pipeline:
+  dlt-admin:
+    # Local-only, unauthenticated /admin/dlt endpoints to inspect and replay dead-lettered messages.
+    enabled: ${DLT_ADMIN_ENABLED:true}
+
 management:
   endpoints:
     web:

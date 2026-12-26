@@ -69,8 +69,32 @@ mvn -pl e2e-tests verify "-Dit.test=CrashRecoveryIT"                  # one clas
 | `CrashRecoveryIT` | Each service in turn is killed during a burst of 100 orders, then restarted. Every acknowledged order ends up with exactly one payment and one notification, consistent across all three databases, and nothing is dead-lettered. |
 | `RedeliveryIT` | Every event of a finished order is published again, unchanged and under a new `eventId`. Nothing changes. |
 | `PoisonMessageIT` | Unparseable messages in every partition, and a payment event for an unknown order, land in the dead-letter topics with their original bytes; healthy orders queued behind them still complete. |
+| `DeadLetterReplayIT` | An order whose payment processing is made to fail ends up dead-lettered; after the fault is removed, replaying it completes the order. Replaying it again is skipped as a duplicate. |
 
 Service logs of the e2e run are in `e2e-tests/target/e2e-logs/`.
+
+## Inspecting and replaying dead-lettered messages
+
+Every service exposes two endpoints for the dead-letter topics (`order.created.DLT`, `payment.completed.DLT`,
+`payment.failed.DLT`). A service lists and replays only the messages **its own consumer group** dead-lettered,
+so use the port of the service that failed (order 8081, payment 8082, notification 8083).
+
+```powershell
+curl.exe "localhost:8082/admin/dlt?limit=100"      # oldest first: topic, partition, offset, key, value, error
+curl.exe -X POST "localhost:8082/admin/dlt/replay?topic=order.created.DLT&partition=0&offset=3"
+```
+
+Replay publishes the original key and bytes to the topic the message came from. Typical workflow: read the
+`error` field, fix the cause, replay. Things to know:
+
+- **Local-only and unauthenticated.** Do not expose these endpoints beyond localhost. Set
+  `DLT_ADMIN_ENABLED=false` (`pipeline.dlt-admin.enabled`) anywhere they could be reached by others.
+- **Replays are repeatable.** Kafka cannot delete a single message, so a replayed message stays in the
+  dead-letter topic and is still listed; replaying it again publishes it again. That is harmless because the
+  consumers are idempotent: the second copy is recognised by its `eventId` and skipped.
+- **Other services see the replay too.** It goes to the original topic, so every consumer group receives it
+  and the ones that already handled it skip it as a duplicate.
+- Only the pipeline's dead-letter topics can be read; there is no way to read other topics through this API.
 
 ## Why notification-service has no outbox
 
