@@ -32,6 +32,10 @@ spring:
       properties:
         # Cooperative rebalancing: partitions not being moved keep processing during a rebalance.
         partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        # A crashed instance (no leave-group) keeps its partitions until the session expires; the default
+        # is 45s, during which nothing consumes them. 10s detects a crash quickly yet tolerates a GC pause.
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
 
 management:
   endpoints:

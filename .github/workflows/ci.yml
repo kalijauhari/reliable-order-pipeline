@@ -44,5 +44,6 @@ jobs:
           path: |
             **/target/surefire-reports/
             **/target/failsafe-reports/
+            e2e-tests/target/e2e-logs/
           if-no-files-found: ignore
           retention-days: 7

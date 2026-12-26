@@ -23,6 +23,8 @@
         <module>order-service</module>
         <module>payment-service</module>
         <module>notification-service</module>
+        <!-- Must stay last: its tests launch the packaged jars of the services above. -->
+        <module>e2e-tests</module>
     </modules>
 
     <properties>

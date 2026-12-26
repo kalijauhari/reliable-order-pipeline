@@ -52,6 +52,26 @@ Connection settings come from `DB_URL`, `DB_USER` and `DB_PASSWORD`; the default
 mvn verify    # unit tests, plus integration tests against real Kafka and PostgreSQL (Testcontainers; needs Docker)
 ```
 
+### End-to-end and failure-injection tests (`e2e-tests`)
+
+The `e2e-tests` module runs the three packaged services as real operating-system processes against
+Testcontainers Kafka and PostgreSQL, so tests can `kill -9` a service mid-flow. It only contains tests and runs
+last in the build, because it launches the jars the other modules just packaged:
+
+```powershell
+mvn verify                                                            # whole build, including e2e-tests
+mvn -pl e2e-tests verify "-Dit.test=CrashRecoveryIT"                  # one class; needs 'mvn install -DskipTests' first
+```
+
+| Test | What it proves |
+|---|---|
+| `OrderFlowIT` | Without failures every order is paid or declined, notified once, and the correlation ID reaches every service. |
+| `CrashRecoveryIT` | Each service in turn is killed during a burst of 100 orders, then restarted. Every acknowledged order ends up with exactly one payment and one notification, consistent across all three databases, and nothing is dead-lettered. |
+| `RedeliveryIT` | Every event of a finished order is published again, unchanged and under a new `eventId`. Nothing changes. |
+| `PoisonMessageIT` | Unparseable messages in every partition, and a payment event for an unknown order, land in the dead-letter topics with their original bytes; healthy orders queued behind them still complete. |
+
+Service logs of the e2e run are in `e2e-tests/target/e2e-logs/`.
+
 ## Why notification-service has no outbox
 
 The outbox pattern exists to publish an event atomically with a database write. notification-service is a
