@@ -74,6 +74,33 @@ abstract class PipelineTestSupport {
         }
     }
 
+    protected HttpResponse<String> get(String url) {
+        return call(HttpRequest.newBuilder(URI.create(url)).GET().build());
+    }
+
+    protected HttpResponse<String> post(String url) {
+        return call(HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody()).build());
+    }
+
+    /** Current value of a Prometheus counter, e.g. {@code payments_events_duplicate_total}. */
+    protected double counter(ServiceProcess service, String prometheusName) {
+        return get(service.baseUrl() + "/actuator/prometheus").body().lines()
+                .filter(line -> line.startsWith(prometheusName + "{") || line.startsWith(prometheusName + " "))
+                .mapToDouble(line -> Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1)))
+                .sum();
+    }
+
+    private HttpResponse<String> call(HttpRequest request) {
+        try {
+            return http.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException e) {
+            throw new IllegalStateException(request.method() + " " + request.uri() + " failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted: " + request.uri(), e);
+        }
+    }
+
     protected void awaitCount(JdbcTemplate db, String sql, long expected) {
         await().atMost(Timeouts.EVENTUALLY).until(() -> db.queryForObject(sql, Long.class) >= expected);
     }
