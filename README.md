@@ -1,0 +1,60 @@
+# reliable-order-pipeline
+
+An event-driven order pipeline (order, payment and notification services over Kafka) that demonstrates
+reliability patterns: no lost messages and no duplicate side effects, even when services crash mid-flow.
+
+| Service | Port | Database | Consumes | Publishes |
+|---|---|---|---|---|
+| order-service | 8081 | `orders` | `payment.completed`, `payment.failed` | `order.created` (via outbox) |
+| payment-service | 8082 | `payments` | `order.created` | `payment.completed`, `payment.failed` (via outbox) |
+| notification-service | 8083 | `notifications` | `payment.completed`, `payment.failed` | nothing |
+
+Each service has its own Kafka consumer group (`order-service`, `payment-service`, `notification-service`),
+so every service receives every event it subscribes to.
+
+## Run it by hand
+
+Requires Java 21, Maven and Docker.
+
+```powershell
+docker compose up -d                 # Kafka, PostgreSQL, Prometheus, Grafana
+mvn install -DskipTests              # builds events-common, which the services depend on
+
+mvn -pl order-service spring-boot:run          # terminal 1
+mvn -pl payment-service spring-boot:run        # terminal 2
+mvn -pl notification-service spring-boot:run   # terminal 3
+
+curl.exe -X POST localhost:8081/orders -H "Content-Type: application/json" -d '{\"customerId\":\"c1\",\"amount\":19.99}'
+curl.exe localhost:8081/orders/<id>      # CREATED, then PAID or PAYMENT_FAILED
+```
+
+The payment simulator declines 20% of payments by default; change it with `PAYMENT_FAILURE_RATE` (0 to 1).
+
+### PostgreSQL runs on host port 5433, not 5432
+
+Compose publishes PostgreSQL on **5433** (override with `POSTGRES_HOST_PORT`). A PostgreSQL installed
+directly on the host usually owns 5432. The services then connect to that server instead of the container,
+and fail with `password authentication failed for user "pipeline"` (SQL state 28P01) because the host server
+has no such user. Check what owns a port with `Get-NetTCPConnection -LocalPort 5432 -State Listen`
+(PowerShell) or `ss -ltnp | grep 5432` (Linux).
+
+Check the database inside the container with:
+
+```powershell
+docker compose exec postgres psql -U pipeline -d orders -c "select 1"
+```
+
+Connection settings come from `DB_URL`, `DB_USER` and `DB_PASSWORD`; the defaults match `docker-compose.yml`.
+
+## Tests
+
+```powershell
+mvn verify    # unit tests, plus integration tests against real Kafka and PostgreSQL (Testcontainers; needs Docker)
+```
+
+## Why notification-service has no outbox
+
+The outbox pattern exists to publish an event atomically with a database write. notification-service is a
+terminal consumer: it stores a notification and emits no further events, so there is nothing to publish.
+Its idempotent-consumer transaction (the `processed_messages` marker plus the `notifications` row) is enough
+to give each payment event exactly one effect.

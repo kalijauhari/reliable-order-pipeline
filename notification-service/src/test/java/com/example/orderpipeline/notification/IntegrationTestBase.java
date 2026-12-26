@@ -1,0 +1,28 @@
+package com.example.orderpipeline.notification;
+
+import com.example.orderpipeline.events.testing.PipelineContainers;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * Real PostgreSQL and Kafka, shared by all integration tests.
+ *
+ * <p>Defaults keep contexts quiet: Kafka listeners are off unless a test class turns them on, and
+ * retries are short so failure tests run quickly.
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.kafka.listener.auto-startup=false",
+                "pipeline.kafka.retry.max-retries=2",
+                "pipeline.kafka.retry.initial-interval-ms=100",
+                "pipeline.kafka.retry.max-interval-ms=200"
+        })
+public abstract class IntegrationTestBase {
+
+    @DynamicPropertySource
+    static void containerProperties(DynamicPropertyRegistry registry) {
+        PipelineContainers.register(registry);
+    }
+}

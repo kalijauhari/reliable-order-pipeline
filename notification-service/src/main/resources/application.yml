@@ -7,6 +7,31 @@ spring:
     name: notification-service
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/notifications}
+    username: ${DB_USER:pipeline}
+    password: ${DB_PASSWORD:pipeline}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    # The producer is used only by the dead-letter publisher; this service emits no business events.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      # Must be unique per service: consumers in the same group split a topic's partitions between them,
+      # so a shared group would make this service and order-service each see only part of the events.
+      group-id: notification-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      # Offsets are committed by the listener container only after a record is handled (or dead-lettered).
+      enable-auto-commit: false
+      properties:
+        # Cooperative rebalancing: partitions not being moved keep processing during a rebalance.
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
 
 management:
   endpoints:
@@ -20,3 +45,7 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name},%X{correlationId:-}]"
