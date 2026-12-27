@@ -2,7 +2,8 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  # Services run on the host during development; they move into the Compose network in Phase 7.
+  # Scrapes the services on the host ports 8081-8083. That covers both ways of running them: started by hand,
+  # or in containers via 'docker compose --profile apps up', which publishes the same ports.
   - job_name: order-service
     metrics_path: /actuator/prometheus
     static_configs:

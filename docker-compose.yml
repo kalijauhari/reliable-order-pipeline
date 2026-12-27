@@ -1,3 +1,16 @@
+x-app: &app
+  profiles: [apps]
+  restart: unless-stopped
+  stop_grace_period: 40s # longer than the 30s graceful-shutdown phase configured in the services
+  depends_on:
+    kafka: { condition: service_healthy }
+    postgres: { condition: service_healthy }
+
+x-app-env: &app-env
+  KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  DB_USER: ${POSTGRES_USER:-pipeline}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-pipeline}
+
 services:
   kafka:
     image: apache/kafka:3.8.1
@@ -71,6 +84,41 @@ services:
       - grafana-data:/var/lib/grafana
       - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  # The three services in containers: `docker compose --profile apps up --build`. Inside the Compose network
+  # they reach Kafka on its INTERNAL listener (kafka:19092) and PostgreSQL on its container port (5432).
+  # They publish the same host ports as when run by hand, so stop host-run copies first, and Prometheus
+  # (which scrapes host.docker.internal:808x) needs no change.
+  order-service:
+    <<: *app
+    build: { context: ., dockerfile: order-service/Dockerfile }
+    image: ghcr.io/kalijauhari/reliable-order-pipeline/order-service:${IMAGE_TAG:-latest}
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/orders
+
+  payment-service:
+    <<: *app
+    build: { context: ., dockerfile: payment-service/Dockerfile }
+    image: ghcr.io/kalijauhari/reliable-order-pipeline/payment-service:${IMAGE_TAG:-latest}
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/payments
+      PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.2}
+
+  notification-service:
+    <<: *app
+    build: { context: ., dockerfile: notification-service/Dockerfile }
+    image: ghcr.io/kalijauhari/reliable-order-pipeline/notification-service:${IMAGE_TAG:-latest}
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/notifications
 
 volumes:
   kafka-data:

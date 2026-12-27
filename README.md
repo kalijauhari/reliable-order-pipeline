@@ -46,6 +46,31 @@ docker compose exec postgres psql -U pipeline -d orders -c "select 1"
 
 Connection settings come from `DB_URL`, `DB_USER` and `DB_PASSWORD`; the defaults match `docker-compose.yml`.
 
+## Run everything in containers
+
+Each service has a multi-stage `Dockerfile` (build with Maven, run on a slim Temurin 21 JRE as a non-root user,
+`-Xmx384m`, `HEALTHCHECK` on `/actuator/health`). The `apps` Compose profile runs all three on top of Kafka and
+PostgreSQL:
+
+```powershell
+docker compose --profile apps up -d --build     # first build downloads dependencies, a few minutes
+curl.exe -X POST localhost:8081/orders -H "Content-Type: application/json" -d '{\"customerId\":\"c1\",\"amount\":19.99}'
+docker compose --profile apps down              # add -v to also delete the databases and Kafka data
+```
+
+Inside the Compose network the services use `kafka:19092` and `postgres:5432` (set through `KAFKA_BOOTSTRAP_SERVERS`
+and `DB_URL`), not the `localhost:9092` / `localhost:5433` used by services run on the host. The containers publish
+ports 8081-8083, the same as host-run services, so **stop host-run copies first** and Prometheus needs no change:
+it scrapes `host.docker.internal:808x`, which reaches either kind.
+
+Without `--profile apps`, `docker compose up` starts only the infrastructure, as before.
+
+### Published images
+
+Every push to `main` that passes the tests builds and pushes the three images to GitHub Container Registry as
+`ghcr.io/kalijauhari/reliable-order-pipeline/<service>`, tagged with the commit SHA and `latest`. Pull requests
+never publish. The job packages the commit without re-running the tests. To run a published build instead of a
+local one: `IMAGE_TAG=<sha> docker compose --profile apps pull`, then `up -d` without `--build`.
 ## Tests
 
 ```powershell
