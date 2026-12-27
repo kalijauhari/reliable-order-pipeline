@@ -4,6 +4,7 @@ import com.example.orderpipeline.events.EventCodec;
 import com.example.orderpipeline.events.MalformedEventException;
 import com.example.orderpipeline.events.ProcessedMessages;
 import com.example.orderpipeline.events.Topics;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
@@ -74,7 +75,7 @@ public class ReliableMessagingAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public CommonErrorHandler kafkaErrorHandler(KafkaOperations<?, ?> kafkaOperations,
-                                                RetryProperties retry) {
+                                                RetryProperties retry, MeterRegistry meters) {
         // Partition -1 lets the producer choose, so the DLT does not need the same partition count.
         var recoverer = new DeadLetterPublishingRecoverer(kafkaOperations,
                 (record, ex) -> new TopicPartition(Topics.deadLetterOf(record.topic()), -1));
@@ -83,7 +84,9 @@ public class ReliableMessagingAutoConfiguration {
         backOff.setMaxInterval(retry.maxIntervalMs());
         backOff.setMaxAttempts(retry.maxRetries());
 
-        var handler = new DefaultErrorHandler(recoverer, backOff);
+        var metrics = new ConsumerRetryMetrics(meters);
+        var handler = new DefaultErrorHandler(recoverer, metrics.countingRetriesOf(backOff));
+        handler.setRetryListeners(metrics.countingDeadLetters());
         // Retrying cannot fix a message that is not parseable; dead-letter it immediately.
         handler.addNotRetryableExceptions(MalformedEventException.class);
         return handler;

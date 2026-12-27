@@ -34,6 +34,11 @@ public class OutboxAutoConfiguration {
     }
 
     @Bean
+    public OutboxMetrics outboxMetrics(OutboxRepository repository) {
+        return new OutboxMetrics(repository);
+    }
+
+    @Bean
     public OutboxPublisher outboxPublisher(OutboxRepository repository, KafkaTemplate<String, String> kafka,
                                            OutboxProperties properties) {
         return new OutboxPublisher(repository, kafka, properties);

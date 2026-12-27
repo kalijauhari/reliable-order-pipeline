@@ -47,4 +47,17 @@ public class OutboxRepository {
     public void markSent(long id) {
         jdbc.update("UPDATE outbox_events SET sent_at = now() WHERE id = ?", id);
     }
+
+    public long countUnsent() {
+        return jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE sent_at IS NULL", Long.class);
+    }
+
+    /** Measured with the database clock, which also stamped created_at, so service clock skew cannot distort it. */
+    public double oldestUnsentAgeSeconds() {
+        return jdbc.queryForObject("""
+                SELECT coalesce(extract(epoch FROM now() - min(created_at)), 0)
+                FROM outbox_events
+                WHERE sent_at IS NULL
+                """, Double.class);
+    }
 }

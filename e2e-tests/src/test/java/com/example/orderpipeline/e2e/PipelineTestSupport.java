@@ -14,10 +14,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
@@ -83,11 +85,21 @@ abstract class PipelineTestSupport {
     }
 
     /** Current value of a Prometheus counter, e.g. {@code payments_events_duplicate_total}. */
-    protected double counter(ServiceProcess service, String prometheusName) {
-        return get(service.baseUrl() + "/actuator/prometheus").body().lines()
+    protected double counter(ServiceProcess service, String prometheusName, String... labelFragments) {
+        return metric(service, prometheusName, labelFragments).orElse(0);
+    }
+
+    /**
+     * Sum of the service's series with this name whose labels contain every fragment, for example
+     * {@code result="success"}; empty if the service exposes no such series.
+     */
+    protected OptionalDouble metric(ServiceProcess service, String prometheusName, String... labelFragments) {
+        var values = get(service.baseUrl() + "/actuator/prometheus").body().lines()
                 .filter(line -> line.startsWith(prometheusName + "{") || line.startsWith(prometheusName + " "))
+                .filter(line -> Arrays.stream(labelFragments).allMatch(line::contains))
                 .mapToDouble(line -> Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1)))
-                .sum();
+                .toArray();
+        return values.length == 0 ? OptionalDouble.empty() : OptionalDouble.of(Arrays.stream(values).sum());
     }
 
     private HttpResponse<String> call(HttpRequest request) {

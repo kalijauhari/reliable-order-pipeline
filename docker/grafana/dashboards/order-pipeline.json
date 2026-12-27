@@ -1,0 +1,117 @@
+{
+  "uid": "order-pipeline",
+  "title": "Order pipeline reliability",
+  "description": "Messages processed, duplicates skipped, retries, dead letters and outbox health for order, payment and notification services.",
+  "tags": ["order-pipeline"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Services up",
+      "description": "Prometheus scrape status of each service (the 'up' series).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "up{job=~\".*-service\"}", "legendFormat": "{{job}}", "instant": true }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "value_and_name", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Messages processed / s",
+      "description": "Records handled without error by each service's Kafka listener (Spring Kafka's spring.kafka.listener timer). Includes duplicates, which are handled by skipping them.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (application) (rate(spring_kafka_listener_seconds_count{result=\"success\"}[1m]))", "legendFormat": "{{application}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Duplicates skipped / s",
+      "description": "Redelivered or replayed events ignored by the idempotent consumers: same eventId (processed_messages) or same order already handled.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (application) (rate({__name__=~\".*_events_duplicate_total\"}[1m]))", "legendFormat": "{{application}} (same eventId)" },
+        { "refId": "B", "expr": "sum by (application) (rate({__name__=~\".*_orders_duplicate_total\"}[1m]))", "legendFormat": "{{application}} (same order, new eventId)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Retries / s",
+      "description": "Retries scheduled by the consumer error handler after a failed attempt (exponential backoff).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (application) (rate(pipeline_consumer_retries_total[1m]))", "legendFormat": "{{application}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Dead-lettered messages (since service start)",
+      "description": "Records published to a .DLT topic after exhausting retries, by service and original topic. Anything above zero needs a look: GET /admin/dlt on the service.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (application, topic) (pipeline_consumer_dead_lettered_total)", "legendFormat": "{{application}} {{topic}}" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] },
+          "custom": { "thresholdsStyle": { "mode": "line" } }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Outbox lag (age of oldest unsent row)",
+      "description": "How long the oldest event written to an outbox table has waited to be published to Kafka. Near zero when healthy; grows when Kafka is unreachable or the publisher is stuck.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        { "refId": "A", "expr": "max by (application) (pipeline_outbox_oldest_unsent_age_seconds)", "legendFormat": "{{application}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Outbox unsent rows",
+      "description": "Outbox rows committed but not yet published to Kafka.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        { "refId": "A", "expr": "max by (application) (pipeline_outbox_unsent)", "legendFormat": "{{application}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "decimals": 0 }, "overrides": [] }
+    }
+  ]
+}

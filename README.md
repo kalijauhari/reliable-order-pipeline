@@ -70,8 +70,26 @@ mvn -pl e2e-tests verify "-Dit.test=CrashRecoveryIT"                  # one clas
 | `RedeliveryIT` | Every event of a finished order is published again, unchanged and under a new `eventId`. Nothing changes. |
 | `PoisonMessageIT` | Unparseable messages in every partition, and a payment event for an unknown order, land in the dead-letter topics with their original bytes; healthy orders queued behind them still complete. |
 | `DeadLetterReplayIT` | An order whose payment processing is made to fail ends up dead-lettered; after the fault is removed, replaying it completes the order. Replaying it again is skipped as a duplicate. |
+| `MetricsIT` | The key metrics exist on every service and move when events flow: processed counts rise, the outbox drains to zero, a redelivered event bumps the duplicate counter, and an unknown-order event moves the retry and dead-letter counters. |
 
 Service logs of the e2e run are in `e2e-tests/target/e2e-logs/`.
+
+## Observability
+
+Every service exposes Prometheus metrics at `/actuator/prometheus`, tagged with `application`. With the stack up
+(`docker compose up -d`) and the services running on the host:
+
+- Prometheus targets: <http://localhost:9090/targets> (all three should be `UP`)
+- Grafana: <http://localhost:3000> (admin/admin) with the provisioned dashboard **Order pipeline reliability**
+
+| Panel | Metric | Meaning |
+|---|---|---|
+| Messages processed / s | `spring_kafka_listener_seconds_count{result="success"}` | Records each service's listener handled without error (Spring Kafka's own timer). Includes duplicates, which are handled by skipping them. |
+| Duplicates skipped / s | `orders_payment_events_duplicate_total`, `payments_events_duplicate_total`, `notifications_events_duplicate_total` and the `*_orders_duplicate_total` variants | Redelivered or replayed events the idempotent consumers ignored: same `eventId`, or same order with a new `eventId`. |
+| Retries / s | `pipeline_consumer_retries_total` | Retries scheduled by the consumer error handler after a failed attempt. A retry is counted when it is scheduled, not when it succeeds. |
+| Dead-lettered messages | `pipeline_consumer_dead_lettered_total{topic}` | Records published to a dead-letter topic after retries ran out. Resets when the service restarts. |
+| Outbox lag | `pipeline_outbox_oldest_unsent_age_seconds` | Age of the oldest outbox row not yet published, measured with the database clock. Growing lag means the publisher is stuck or Kafka is unreachable. Only order-service and payment-service have an outbox. |
+| Outbox unsent rows | `pipeline_outbox_unsent` | Outbox rows waiting to be published. |
 
 ## Inspecting and replaying dead-lettered messages
 
