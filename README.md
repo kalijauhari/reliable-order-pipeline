@@ -6,8 +6,8 @@ An event-driven order pipeline: three Spring Boot services (order, payment, noti
 each with its own PostgreSQL database.
 
 **The guarantee it demonstrates:** no event is lost and no side effect happens twice, even when a service is
-killed mid-flow. Delivery is at-least-once, and the consumers make that safe, so the *effects* are exactly-once.
-Tests prove it by `kill -9`-ing real service processes during a burst of orders.
+killed mid-flow. Delivery is at-least-once, and the consumers make that safe, so the *effects* are effectively exactly-once.
+Tests demonstrate it by `kill -9`-ing real service processes during a burst of orders.
 
 Stack: Java 21, Spring Boot 3.4, Spring Kafka, PostgreSQL, Flyway, Testcontainers, Micrometer, Prometheus,
 Grafana. Everything is free, open source and runs locally with Docker Compose.
