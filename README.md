@@ -352,7 +352,7 @@ provisions the dashboard **Order pipeline reliability** from `docker/grafana`.
 
 ![Dashboard during a 100-order burst](docs/dashboard.png)
 
-*Happy path: a 100-order burst flows through all three services at about 2 ops/s, with no retries or dead letters.*
+*Happy path: a 100-order burst (paced by a PowerShell curl loop, not a service limit) flows through all three services with no retries or dead letters. The small duplicate-skip blip is the idempotency guard absorbing redelivery.*
 
 ![Outbox panels while Kafka is down](docs/outbox-kafka-down.png)
 
